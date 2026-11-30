@@ -2,6 +2,13 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
+## 0.1.2 — 2026-11-30
+
+Security and dependency update; no changes to tools or their behaviour.
+
+- **Go 1.27.4:** release binaries are built with Go 1.27.4, which fixes [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859) (an HTTP/1 server crash caused by a MaxBytesReader header race in `net/http`).
+- Dependency updates: `golang.org/x/crypto` 0.59.0 and `golang.org/x/term` 0.48.0.
+
 ## 0.1.1 — 2026-11-04
 
 Tested with Fleet Manager 29.2.6, whose REST and GraphQL APIs are identical to 29.2.2's.

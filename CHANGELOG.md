@@ -2,7 +2,7 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
-## Unreleased
+## 0.1.4 — 2026-12-10
 
 Security update; no changes to tools or their behaviour.
 

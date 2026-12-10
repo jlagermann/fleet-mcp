@@ -60,13 +60,13 @@ Each [release](https://github.com/jlagermann/fleet-mcp/releases) has a binary fo
 # Linux and macOS: the checksum, then the provenance (needs GitHub CLI 2.49 or later;
 # distribution packages can be older, so check with gh --version)
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify fleet-mcp_v0.1.3_linux_amd64 --repo jlagermann/fleet-mcp
+gh attestation verify fleet-mcp_v0.1.4_linux_amd64 --repo jlagermann/fleet-mcp
 ```
 
 ```powershell
 # Windows: compare with the line for this file in SHA256SUMS, then check the provenance
-(Get-FileHash .\fleet-mcp_v0.1.3_windows_amd64.exe -Algorithm SHA256).Hash.ToLower()
-gh attestation verify .\fleet-mcp_v0.1.3_windows_amd64.exe --repo jlagermann/fleet-mcp
+(Get-FileHash .\fleet-mcp_v0.1.4_windows_amd64.exe -Algorithm SHA256).Hash.ToLower()
+gh attestation verify .\fleet-mcp_v0.1.4_windows_amd64.exe --repo jlagermann/fleet-mcp
 ```
 
 Rename the binary to `fleet-mcp` (`fleet-mcp.exe` on Windows) and put it somewhere stable, such as `~/.local/bin`. On macOS, Gatekeeper blocks binaries that are not notarized. Build from source there rather than removing the quarantine flag.

@@ -2,6 +2,12 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
+## Unreleased
+
+Security update; no changes to tools or their behaviour.
+
+- **Go 1.27.5:** fleet-mcp is built with Go 1.27.5, which fixes four standard-library vulnerabilities that govulncheck finds in fleet-mcp's code paths: [GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049) (an HTTPS proxy could see HTTP/2 requests in `net/http`), [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) (excessive CPU in IDNA processing in `net/http`), [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) (excessive CPU from many trailers in HTTP/2) and [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038) (excessive memory from JSON decoding errors in `encoding/json`).
+
 ## 0.1.3 — 2026-12-10
 
 Tested with Fleet Manager 29.2.12. Its REST and GraphQL APIs are identical to 29.2.6's; its settings schema adds the `php2shell_detect` package and an S3 Smart PCAP setting, and no longer gives a default for some Corelight package settings.

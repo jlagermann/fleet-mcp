@@ -132,6 +132,7 @@ func load(ctx context.Context, s Side) (*loaded, error) {
 		return nil, fmt.Errorf("%s: reading policy %d: %w", s.Fleet, id, err)
 	}
 	l.label = fmt.Sprintf("%s: %q (%d)", s.Fleet, str(l.pol["name"]), id)
+	fleet.FillPackageDefaults(l.pol)
 	l.props = obj(obj(l.pol["configuration.metadata"])["properties"])
 
 	if sid := idOf(l.pol["suricataPolicyID"]); sid > 0 {

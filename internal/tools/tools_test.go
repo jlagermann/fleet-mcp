@@ -2,6 +2,7 @@ package tools_test
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -90,7 +91,18 @@ func fakeFleet(t *testing.T) *fleettest.Server {
 	})
 	fm.Route("GET /fleet/v1/diagnostic", []byte{0x1f, 0x8b, 0x08, 0x00})
 	fm.Route("GET /fleet/v1/server/backup", make([]byte, 9<<20))
-	fm.Route("HEAD /fleet/v1/server/backup", map[string]any{})
+	fm.Handle("HEAD /fleet/v1/server/backup", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/fleet/v1/server/backup" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		// Headers as Fleet Manager 29.2.6 and 29.2.12 send them.
+		w.Header().Set("Backup-Size", "2109680986")
+		w.Header().Set("File-Name", "fleet_backup_fm_2026-12-09-20-00-20.zip")
+		w.Header().Set("Creation-Date", "2026-12-09T20:00:20-06:00")
+		w.WriteHeader(http.StatusOK)
+	})
+	fm.Route("GET /fleet/v1/server/backup/status", nil)
 	fm.Route("GET /fleet/v1/server/backup/schedule", map[string]any{"enable": false})
 	fm.Route("GET /fleet/v1/notifications", []any{
 		map[string]any{"uid": "1", "type": "license", "severity": "failed", "timestamp": "2026-09-25T00:00:00Z", "dismissed": true},
@@ -105,6 +117,11 @@ func TestBackupsDoesNotDownloadImage(t *testing.T) {
 	out, isErr := call(t, cs, "fm_backups", nil)
 	if isErr || !strings.Contains(out, `"image":{`) || !strings.Contains(out, `"schedule":{"enable":false}`) {
 		t.Fatalf("got %s", out)
+	}
+	for _, want := range []string{`"size_bytes":2109680986`, `"size":"1.96 GiB"`, `"file":"fleet_backup_fm_2026-12-09-20-00-20.zip"`, `"created":"2026-12-09T20:00:20-06:00"`, `"status":"no backup generation running"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fm_backups: missing %s in %s", want, out)
+		}
 	}
 	for _, r := range fm.RequestLog() {
 		if r == "GET /fleet/v1/server/backup" {

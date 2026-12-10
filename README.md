@@ -4,7 +4,7 @@ An [MCP](https://modelcontextprotocol.io) server for installing, configuring and
 
 > **fleet-mcp is community supported and Corelight does not support it.** Report problems and ideas in [GitHub Issues](https://github.com/jlagermann/fleet-mcp/issues), and security problems as described in [SECURITY.md](SECURITY.md).
 >
-> **Status:** beta. The server is read-only unless you enable writes, and every change shows a preview and waits for your approval. Tested with Fleet Manager 29.2.2 and 29.2.6 on Ubuntu 22.04 and 24.04. Changes between versions are in the [CHANGELOG](CHANGELOG.md).
+> **Status:** beta. The server is read-only unless you enable writes, and every change shows a preview and waits for your approval. Tested with Fleet Manager 29.2.2, 29.2.6 and 29.2.12 on Ubuntu 22.04 and 24.04. Changes between versions are in the [CHANGELOG](CHANGELOG.md).
 
 ## Tools, skills and instructions
 
@@ -60,13 +60,13 @@ Each [release](https://github.com/jlagermann/fleet-mcp/releases) has a binary fo
 # Linux and macOS: the checksum, then the provenance (needs GitHub CLI 2.49 or later;
 # distribution packages can be older, so check with gh --version)
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify fleet-mcp_v0.1.2_linux_amd64 --repo jlagermann/fleet-mcp
+gh attestation verify fleet-mcp_v0.1.3_linux_amd64 --repo jlagermann/fleet-mcp
 ```
 
 ```powershell
 # Windows: compare with the line for this file in SHA256SUMS, then check the provenance
-(Get-FileHash .\fleet-mcp_v0.1.2_windows_amd64.exe -Algorithm SHA256).Hash.ToLower()
-gh attestation verify .\fleet-mcp_v0.1.2_windows_amd64.exe --repo jlagermann/fleet-mcp
+(Get-FileHash .\fleet-mcp_v0.1.3_windows_amd64.exe -Algorithm SHA256).Hash.ToLower()
+gh attestation verify .\fleet-mcp_v0.1.3_windows_amd64.exe --repo jlagermann/fleet-mcp
 ```
 
 Rename the binary to `fleet-mcp` (`fleet-mcp.exe` on Windows) and put it somewhere stable, such as `~/.local/bin`. On macOS, Gatekeeper blocks binaries that are not notarized. Build from source there rather than removing the quarantine flag.
@@ -294,7 +294,7 @@ Compare the sensor policies on prod and lab.
 
 `fm_policy_create` builds a new sensor policy from a deployment profile and your answers, instead of Fleet Manager's policy wizard. The agent interviews you one topic at a time, previews the whole policy, and creates it after your approval.
 
-**Profiles.** `north-south` (border or egress) and `east-west` (internal) start from the sensor docs' deployment recommendations, which cover the packages that existed when they were written. For packages added since, fleet-mcp makes its own call (for example, malware C2 detectors are north-south because their traffic crosses the border; LDAP and SSDP analyzers are east-west). `fm_policy_profiles` lists every package with both recommendations, the reason and its source. ICS/OT protocol analyzers and environment-specific packages (shunting, Geneve, Netskope, log filters) are never enabled by a profile, only on request. The interview asks whether the sensors see ICS/OT traffic and offers all ICS/OT analyzers in bulk (`ics_ot`) or a selection. You can add or remove any package, now or at any time later.
+**Profiles.** `north-south` (border or egress) and `east-west` (internal) start from the sensor docs' deployment recommendations, which cover the packages that existed when they were written. For packages added since, fleet-mcp makes its own call (for example, malware C2 detectors are north-south because their traffic crosses the border; LDAP and SSDP analyzers are east-west). `fm_policy_profiles` lists every package with both recommendations, the reason and its source. ICS/OT protocol analyzers and environment-specific packages (shunting, Geneve, Netskope, log filters) are never enabled by a profile, only on request. The interview asks whether the sensors see ICS/OT traffic and offers all ICS/OT analyzers in bulk (`ics_ot`) or a selection. You can add or remove any package, now or at any time later. A Corelight package that a newer Fleet Manager offers but fleet-mcp does not list yet can still be added by its setting key, short name, `corelight:<name>` or its summary; the preview marks it as not in fleet-mcp's recommendations.
 
 **What the interview covers:**
 
@@ -594,7 +594,7 @@ Fleet Manager API tools (each takes an optional `fleet` argument):
 | `fm_suricata_policies_list` / `fm_suricata_policy_get` | Suricata policies, sources, modifier files and settings |
 | `fm_sensor_updates_status` | Sensor software update state |
 | `fm_notifications` | Fleet Manager notifications |
-| `fm_backups` | Backup image, status and schedule |
+| `fm_backups` | Backup image (file name, size, creation date), status and schedule |
 | `fm_api_get` | GET any REST endpoint |
 | `fm_graphql_query` | Run a GraphQL query (mutations are rejected) |
 | `fm_api_describe` | Search the REST spec and GraphQL schema |

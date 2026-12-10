@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -420,19 +421,36 @@ func registerRead(s *mcp.Server, d *Deps) {
 			img := map[string]any{"exists": true}
 			for k, vs := range resp.Header {
 				lk := strings.ToLower(k)
+				v := strings.Join(vs, ", ")
 				switch {
+				// Fleet Manager describes the image in its own headers
+				// (seen on 29.2.6 and 29.2.12): Backup-Size (bytes),
+				// File-Name and Creation-Date (RFC 3339).
+				case lk == "backup-size":
+					if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+						img["size_bytes"] = n
+						img["size"] = humanBytes(n)
+						continue
+					}
+					img[lk] = v
+				case lk == "file-name":
+					img["file"] = v
+				case lk == "creation-date":
+					img["created"] = v
 				case lk == "content-length", lk == "last-modified", lk == "content-disposition", lk == "etag":
+					img[lk] = v
 				case strings.HasPrefix(lk, "x-") && !genericHeaders[lk] && !redact.SensitiveKey(lk):
-				default:
-					continue
+					img[lk] = v
 				}
-				img[lk] = strings.Join(vs, ", ")
 			}
 			out["image"] = img
 		}
 		for key, p := range map[string]string{"status": pathBackupStatus, "schedule": pathBackupSchedule} {
 			if v, err := d.getDecoded(ctx, c, p, nil); err != nil {
 				out[key+"_error"] = err.Error()
+			} else if v == nil && key == "status" {
+				// An empty 200 means no backup is being generated now.
+				out[key] = "no backup generation running"
 			} else {
 				out[key] = v
 			}
@@ -510,4 +528,18 @@ func (d *Deps) resolveSensor(ctx context.Context, c *fleets.Conn, ref string) (s
 	}
 	sort.Strings(known)
 	return "", fmt.Errorf("no sensor named %q; known sensors: %s", ref, strings.Join(known, ", "))
+}
+
+// humanBytes formats n bytes with a binary unit, e.g. 2109680986 -> "1.96 GiB".
+func humanBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.2f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }

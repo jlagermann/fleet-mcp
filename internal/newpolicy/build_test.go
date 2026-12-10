@@ -166,3 +166,25 @@ func hasPrefixKeyValue(m map[string]any, suffix string, want any) bool {
 	}
 	return false
 }
+
+// A package the target offers but fleet-mcp's table does not know (added in
+// a newer Fleet Manager) can still be added, by key, corelight:<name> or
+// its summary; one the target does not offer stays an error.
+func TestAddPackageOnlyTargetKnows(t *testing.T) {
+	p := map[string]any{
+		"bro.pkgs.corelight.brand_new_detector.loaded": map[string]any{"cl:type": "Boolean", "cl:summary": "Detect brand new things"},
+	}
+	for _, ref := range []string{"bro.pkgs.corelight.brand_new_detector.loaded", "corelight:brand-new-detector", "brand_new_detector", "Detect brand new things"} {
+		b := Build(Spec{Name: "x", Profile: NoProfile, AddPackages: []string{ref}}, p, nil)
+		if strings.Contains(strings.Join(b.Errors, " "), "unknown package") || b.Configuration["bro.pkgs.corelight.brand_new_detector.loaded"] != true {
+			t.Errorf("%s: errors %v, configuration %v", ref, b.Errors, b.Configuration)
+		}
+	}
+	b := Build(Spec{Name: "x", Profile: NoProfile, AddPackages: []string{"corelight:not-there"}}, p, nil)
+	if !strings.Contains(strings.Join(b.Errors, " "), "unknown package") {
+		t.Error("a package the target does not offer was accepted")
+	}
+	if q, ok := Lookup("corelight:php2shell-detect"); !ok || q.Key != "bro.pkgs.corelight.php2shell_detect.loaded" {
+		t.Errorf("Lookup corelight:php2shell-detect = %v %v", q, ok)
+	}
+}

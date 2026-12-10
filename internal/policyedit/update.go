@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jlagermann/fleet-mcp/internal/fleet"
 	"net"
 	"net/http"
 	"strconv"
@@ -570,7 +571,9 @@ func ApplyUpdate(ctx context.Context, api API, p *UpdatePlan) (*UpdateResult, er
 	res.Done = append(res.Done, done)
 
 	var after map[string]any
-	if err := api.GetJSON(ctx, fmt.Sprintf("%s/%d", pathPolicy, p.Policy.ID), nil, &after); err != nil {
+	err = api.GetJSON(ctx, fmt.Sprintf("%s/%d", pathPolicy, p.Policy.ID), nil, &after)
+	fleet.FillPackageDefaults(after)
+	if err != nil {
 		res.Verification = append(res.Verification, fmt.Sprintf("could not read the policy back: %v", err))
 		return res, nil
 	}

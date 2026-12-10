@@ -530,6 +530,9 @@ func (b *Built) packages(s Spec, props map[string]any, set func(string, string, 
 	for _, ref := range s.AddPackages {
 		p, ok := Lookup(ref)
 		if !ok {
+			p, ok = lookupTarget(ref, props)
+		}
+		if !ok {
 			b.Errors = append(b.Errors, fmt.Sprintf("unknown package %q (see fm_policy_profiles)", ref))
 			continue
 		}
@@ -538,6 +541,9 @@ func (b *Built) packages(s Spec, props map[string]any, set func(string, string, 
 	}
 	for _, ref := range s.RemovePackages {
 		p, ok := Lookup(ref)
+		if !ok {
+			p, ok = lookupTarget(ref, props)
+		}
 		if !ok {
 			b.Errors = append(b.Errors, fmt.Sprintf("unknown package %q (see fm_policy_profiles)", ref))
 			continue

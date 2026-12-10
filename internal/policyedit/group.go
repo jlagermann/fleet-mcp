@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jlagermann/fleet-mcp/internal/fleet"
 	"net/http"
 	"strconv"
 	"strings"
@@ -323,7 +324,9 @@ func policyFeatures(ctx context.Context, api API, id int64) ([]string, error) {
 		return nil, nil
 	}
 	var pol map[string]any
-	if err := api.GetJSON(ctx, fmt.Sprintf("%s/%d", pathPolicy, id), nil, &pol); err != nil {
+	err := api.GetJSON(ctx, fmt.Sprintf("%s/%d", pathPolicy, id), nil, &pol)
+	fleet.FillPackageDefaults(pol)
+	if err != nil {
 		return nil, fmt.Errorf("reading sensor policy %d: %w", id, err)
 	}
 	cfg := obj(pol["configuration"])

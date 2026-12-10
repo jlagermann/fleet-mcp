@@ -3,7 +3,10 @@
 // exports, packages, detection, performance monitoring and updates.
 package newpolicy
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Profiles a new policy can start from.
 const (
@@ -124,6 +127,8 @@ var Packages = []Package{
 	pkg("njRAT", "C2", "zeek_spicy_njrat", true, false, SourceFleetMCP, "malware C2 calls out across the border"),
 	pkg("STRRAT Detector", "C2", "zeek_spicy_strrat", true, false, SourceFleetMCP, "malware C2 calls out across the border"),
 	pkg("Log4Shell", "Core", "log4shell", true, false, SourceFleetMCP, "exploitation attempts mostly arrive from the internet"),
+	// New in Fleet Manager 29.2.12.
+	pkg("PHP2Shell Detect", "Core", "php2shell_detect", true, false, SourceFleetMCP, "PHP longjmp() RCE attempts (CVE-2026-109618/109619) mostly arrive from the internet"),
 	pkg("Is Darknet", "Core", "zeek_is_darknet", true, false, SourceFleetMCP, "traffic to unused address space, typical of internet scanning"),
 	pkg("Application Identification", "Entity", "application_identification", true, true, SourceFleetMCP, "identifies applications in connections; Anomaly Detection's application baseline uses it"),
 	pkg("Known Entities", "Entity", "known_entities", true, true, SourceFleetMCP, "inventory of hosts, services and software"),
@@ -176,8 +181,9 @@ func Recommended(profile string) map[string]Package {
 
 // Lookup finds a package by key, short name ("ja3") or display name.
 func Lookup(ref string) (Package, bool) {
+	short := shortName(ref)
 	for _, p := range Packages {
-		if p.Key == ref || p.Key == "bro.pkgs.corelight."+ref+".loaded" || equalFold(p.Name, ref) {
+		if p.Key == ref || p.Key == "bro.pkgs.corelight."+short+".loaded" || equalFold(p.Name, ref) {
 			return p, true
 		}
 	}
@@ -202,6 +208,40 @@ func Sorted() []Package {
 		return out[i].Name < out[j].Name
 	})
 	return out
+}
+
+// shortName turns the package names users give into the short name in a
+// setting key: "corelight:stepping-stones" and "stepping-stones" both give
+// "stepping_stones".
+func shortName(ref string) string {
+	ref = strings.TrimPrefix(ref, "corelight:")
+	return strings.ReplaceAll(ref, "-", "_")
+}
+
+// lookupTarget finds a Corelight package the target Fleet Manager offers
+// but fleet-mcp's table does not know yet (a package added in a newer
+// release), by setting key, short name, corelight:<name> or its summary.
+func lookupTarget(ref string, props map[string]any) (Package, bool) {
+	key := ref
+	if !strings.HasPrefix(key, "bro.pkgs.corelight.") {
+		key = "bro.pkgs.corelight." + shortName(ref) + ".loaded"
+	}
+	prop, ok := props[key].(map[string]any)
+	if !ok {
+		for k, v := range props {
+			m, _ := v.(map[string]any)
+			if s, _ := m["cl:summary"].(string); strings.HasPrefix(k, "bro.pkgs.corelight.") && strings.HasSuffix(k, ".loaded") && s != "" && equalFold(s, ref) {
+				key, prop, ok = k, m, true
+				break
+			}
+		}
+	}
+	if !ok || !strings.HasSuffix(key, ".loaded") {
+		return Package{}, false
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(key, "bro.pkgs.corelight."), ".loaded")
+	why, _ := prop["cl:summary"].(string)
+	return Package{Key: key, Name: name, Collection: "Other", OptIn: true, Source: "Fleet Manager (not in fleet-mcp's recommendations yet)", Why: why}, true
 }
 
 func equalFold(a, b string) bool {

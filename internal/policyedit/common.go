@@ -180,6 +180,7 @@ func resolvePolicy(ctx context.Context, api API, ref string) (Ref, map[string]an
 			if err := api.GetJSON(ctx, fmt.Sprintf("%s/%d", pathPolicy, r.ID), nil, &full); err != nil {
 				return Ref{}, nil, fmt.Errorf("reading sensor policy %d: %w", r.ID, err)
 			}
+			fleet.FillPackageDefaults(full)
 			return r, full, nil
 		}
 	}

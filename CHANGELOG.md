@@ -2,6 +2,14 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
+## 0.1.3 — 2026-12-10
+
+Tested with Fleet Manager 29.2.12. Its REST and GraphQL APIs are identical to 29.2.6's; its settings schema adds the `php2shell_detect` package and an S3 Smart PCAP setting, and no longer gives a default for some Corelight package settings.
+
+- **Policy defaults:** where Fleet Manager's settings schema gives no default for a package setting (19 settings of 7 Corelight packages in 29.2.12, and others in every 29.2 release), fleet-mcp now takes the default from the package's own metadata. Policy update previews, read-back checks and `fm_policy_diff` no longer treat, for example, a traceroute interval of 180 or a setting that is on by default as unset or off.
+- **fm_policy_create** recommends the new PHP2Shell Detect package (`php2shell_detect`) for north-south sensors, and accepts any Corelight package the target Fleet Manager offers by setting key, short name, `corelight:<name>` or summary, even one fleet-mcp does not list yet.
+- **fm_backups** shows the backup image's file name, size and creation date, which Fleet Manager sends in its own headers. It reports "no backup generation running" instead of an empty status.
+
 ## 0.1.2 — 2026-11-30
 
 Security and dependency update; no changes to tools or their behaviour.

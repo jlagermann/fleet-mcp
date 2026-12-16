@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -19,12 +20,13 @@ import (
 
 // Image is a Corelight sensor image (an OVF template) in a content library.
 type Image struct {
-	Name      string     `json:"name"`
-	ID        string     `json:"id"`
-	Library   string     `json:"library"`
-	Version   string     `json:"version,omitempty"`
-	SizeBytes int64      `json:"size_bytes"`
-	Created   *time.Time `json:"created,omitempty"`
+	Name        string     `json:"name"`
+	ID          string     `json:"id"`
+	Library     string     `json:"library"`
+	Version     string     `json:"version,omitempty"`
+	SizeBytes   int64      `json:"size_bytes"`
+	Created     *time.Time `json:"created,omitempty"`
+	Description string     `json:"description,omitempty"`
 }
 
 // Library is a content library and the sensor images in it.
@@ -48,11 +50,49 @@ type Datastore struct {
 	Writable   bool   `json:"accessible"`
 }
 
-// IsSensorImage reports whether a library item looks like a Corelight
-// virtual sensor image.
-func IsSensorImage(it library.Item) bool {
-	n := strings.ToLower(it.Name)
-	return it.Type == "ovf" && strings.Contains(n, "corelight") && !strings.Contains(n, "fleet")
+// descPrefix starts the description fm_vsensor_image_import writes on
+// the items it creates, so an image is recognised (with its version)
+// whatever name it was given.
+const descPrefix = "Corelight virtual sensor "
+
+var versionInDesc = regexp.MustCompile(`^` + descPrefix + `(\S+)`)
+
+// ImageDescription is the description an import writes on a new item.
+func ImageDescription(p *Probe) string {
+	d := descPrefix + p.Version + ", imported by fleet-mcp from " + p.FileName
+	if p.SHA256 != "" {
+		d += " (SHA-256 " + p.SHA256 + ")"
+	}
+	return d
+}
+
+// SensorImage reports whether a library item is a Corelight virtual
+// sensor image, and returns it: an OVF template whose description an
+// import wrote, or whose name says Corelight.
+func SensorImage(it library.Item, libName string) (Image, bool) {
+	if it.Type != "ovf" {
+		return Image{}, false
+	}
+	desc := ""
+	if it.Description != nil {
+		desc = *it.Description
+	}
+	version := ""
+	if m := versionInDesc.FindStringSubmatch(desc); m != nil {
+		version = strings.TrimSuffix(m[1], ",")
+	} else {
+		n := strings.ToLower(it.Name)
+		if !strings.Contains(n, "corelight") || strings.Contains(n, "fleet") {
+			return Image{}, false
+		}
+	}
+	if version == "" {
+		version = VersionFromName(it.Name)
+	}
+	return Image{
+		Name: it.Name, ID: it.ID, Library: libName, Version: version,
+		SizeBytes: it.Size, Created: it.CreationTime, Description: desc,
+	}, true
 }
 
 // Libraries lists the local content libraries (all, or the one named) and
@@ -83,14 +123,12 @@ func (s *Session) Libraries(ctx context.Context, name string) ([]Library, error)
 			return nil, fmt.Errorf("listing items of library %s: %w", l.Name, err)
 		}
 		for _, it := range items {
-			if !IsSensorImage(it) {
+			img, ok := SensorImage(it, l.Name)
+			if !ok {
 				lib.OtherItems++
 				continue
 			}
-			lib.Images = append(lib.Images, Image{
-				Name: it.Name, ID: it.ID, Library: l.Name, Version: VersionFromName(it.Name),
-				SizeBytes: it.Size, Created: it.CreationTime,
-			})
+			lib.Images = append(lib.Images, img)
 		}
 		sort.SliceStable(lib.Images, func(i, j int) bool {
 			return CompareVersions(lib.Images[i].Version, lib.Images[j].Version) > 0

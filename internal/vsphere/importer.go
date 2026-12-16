@@ -211,7 +211,8 @@ func (s *Session) Import(ctx context.Context, p *ImportPlan, rawURL string, prog
 		}
 		res.CreatedLibrary = true
 	}
-	res.ItemID, err = s.Library.CreateLibraryItem(ctx, library.Item{Name: p.ItemName, Type: "ovf", LibraryID: libID})
+	desc := ImageDescription(p.Source)
+	res.ItemID, err = s.Library.CreateLibraryItem(ctx, library.Item{Name: p.ItemName, Type: "ovf", LibraryID: libID, Description: &desc})
 	if err != nil {
 		return res, fmt.Errorf("creating library item %s: %w", p.ItemName, err)
 	}

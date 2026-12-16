@@ -101,7 +101,15 @@ func registerVSensorImages(s *mcp.Server, d *Deps) {
 			if err != nil {
 				return nil, nil, fmt.Errorf("reading %s's OVF descriptor: %w", it.Name, err)
 			}
-			out["image"] = map[string]any{"name": it.Name, "id": it.ID, "version": vsphere.VersionFromName(it.Name), "ovf": ovf}
+			img, isImage := vsphere.SensorImage(*it, lib)
+			detail := map[string]any{"name": it.Name, "id": it.ID, "version": img.Version, "ovf": ovf}
+			if img.Description != "" {
+				detail["description"] = img.Description
+			}
+			if !isImage {
+				notes = append(notes, it.Name+" is not recognised as a Corelight sensor image (no import description, and its name does not say Corelight).")
+			}
+			out["image"] = detail
 		}
 		res, err := jsonResult(out, notes...)
 		return res, nil, err

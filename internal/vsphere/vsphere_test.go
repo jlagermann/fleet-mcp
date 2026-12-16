@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vmware/govmomi/vapi/library"
 )
 
 // testOVF has the shape of a Corelight vSphere image's descriptor; the
@@ -100,6 +102,35 @@ func TestVersions(t *testing.T) {
 	}
 	if DefaultItemName("29.2.8") != "corelight-release-29.2.8-vmware" || DefaultItemName("") != "" {
 		t.Error("DefaultItemName")
+	}
+}
+
+func TestSensorImage(t *testing.T) {
+	desc := ImageDescription(&Probe{Version: "29.2.8", FileName: "corelight-release-29.2.8-vmware-1.ova", SHA256: "ab"})
+	empty := ImageDescription(&Probe{FileName: "x.ova"})
+	other := "Ubuntu template"
+	for _, c := range []struct {
+		name, typ string
+		desc      *string
+		ok        bool
+		version   string
+	}{
+		{"fmtest-29.2.8", "ovf", &desc, true, "29.2.8"},                 // custom name, import description
+		{"corelight-release-28.2.4-vmware", "ovf", nil, true, "28.2.4"}, // by name
+		{"corelight-release-27-vmware", "ovf", &other, true, "27"},      // name wins over an unrelated description
+		{"my-sensor", "ovf", &empty, true, ""},                          // imported without a known version
+		{"corelight-fleet-manager", "ovf", nil, false, ""},              // not a sensor
+		{"ubuntu-22.04.4-live-server-amd64", "iso", nil, false, ""},     // not a template
+		{"corelight-release-29.2.8-vmware", "iso", &desc, false, ""},    // not a template
+		{"vm-template", "ovf", &other, false, ""},                       // unrelated template
+	} {
+		img, ok := SensorImage(library.Item{Name: c.name, Type: c.typ, Description: c.desc}, "L")
+		if ok != c.ok || (ok && (img.Version != c.version || img.Library != "L")) {
+			t.Errorf("%s: ok %v version %q, want %v %q", c.name, ok, img.Version, c.ok, c.version)
+		}
+	}
+	if !strings.HasPrefix(desc, "Corelight virtual sensor 29.2.8, imported by fleet-mcp from corelight-release-29.2.8-vmware-1.ova (SHA-256 ab)") {
+		t.Errorf("description = %q", desc)
 	}
 }
 

@@ -33,6 +33,7 @@ const (
 	EnvDefaultFleet = "FLEET_MCP_DEFAULT_FLEET"
 	EnvPackagesDir  = "FLEET_MCP_PACKAGES_DIR"
 	EnvDemoMetrics  = "FLEET_MCP_DEMO_METRICS"
+	EnvVSphereFile  = "FLEET_MCP_VSPHERE_FILE"
 )
 
 // Config holds fleet-mcp settings.
@@ -64,6 +65,8 @@ type Config struct {
 	PackagesDir string
 	// DemoMetrics appends timing and size metrics to every tool result.
 	DemoMetrics bool
+	// VSphereFile lists the vCenters virtual sensors are deployed to.
+	VSphereFile string
 }
 
 // FleetConfigured reports whether a Fleet Manager API connection is set up.
@@ -128,6 +131,12 @@ func FromEnv() (Config, error) {
 	if c.PackagesDir == "" {
 		if d := DataDir(); d != "" {
 			c.PackagesDir = filepath.Join(d, "packages")
+		}
+	}
+	c.VSphereFile = os.Getenv(EnvVSphereFile)
+	if c.VSphereFile == "" {
+		if d := DataDir(); d != "" {
+			c.VSphereFile = filepath.Join(d, "vsphere.json")
 		}
 	}
 	c.AuditLog = os.Getenv(EnvAuditLog)

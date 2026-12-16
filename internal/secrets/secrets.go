@@ -51,6 +51,8 @@ const (
 	SensorPassword   = "sensor-admin-password"
 	SensorSSHKey     = "sensor-ssh-key"
 	TLSCert          = "tls-cert.pem"
+	VSpherePassword  = "vsphere-password"
+	SensorImageURL   = "sensor-image-url"
 )
 
 // Spec describes a known secret.
@@ -82,6 +84,8 @@ var Known = []Spec{
 	{Name: SensorPassword, Scope: Global, Kind: Prompt, Description: "Corelight Sensor admin password; the diag-shell SSH user uses the same password", UsedFor: "moving sensors between Fleet Managers (SSH to the sensor as diag-shell)"},
 	{Name: SensorSSHKey, Scope: Global, Kind: Generated, Description: "fleet-mcp's own SSH key for logging in to sensors as diag-shell (public key installed per sensor as security.user.admin.ssh_public_key)", UsedFor: "moving sensors without the admin password"},
 	{Name: TLSCert, Scope: Host, Kind: File, Description: "web interface and API certificate for this Fleet Manager host (.pem with certificate, chain and unencrypted key), e.g. from your own CA", UsedFor: "replacing the certificate browsers and API clients see (fm_host_configure tls_cert)"},
+	{Name: VSpherePassword, Scope: Host, Kind: Prompt, Description: "password of the vCenter user named in vsphere.json (stored per vCenter host)", UsedFor: "virtual sensor images and deployment (fm_vsensor_* tools)"},
+	{Name: SensorImageURL, Scope: Global, Kind: Prompt, Description: "Corelight Cloud download URL of a virtual sensor image (.ova); signed links expire, and the URL is deleted once the image is imported", UsedFor: "importing a sensor image into a content library (fm_vsensor_image_import)"},
 }
 
 // Lookup returns the Spec for name.
@@ -196,6 +200,19 @@ func (s *Store) Set(host, name string, value []byte) error {
 		return err
 	}
 	return os.Rename(tmp, p)
+}
+
+// Delete removes a secret; a secret that is not stored is not an error.
+func (s *Store) Delete(host, name string) error {
+	p, err := s.Path(host, name)
+	if err != nil {
+		return err
+	}
+	err = os.Remove(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // Status reports a secret's presence without its value.

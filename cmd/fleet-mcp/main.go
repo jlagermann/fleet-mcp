@@ -5,7 +5,7 @@
 //	fleet-mcp gql <query>                   run a read-only GraphQL query
 //	fleet-mcp spec [-out dir]               download the REST spec and GraphQL schema
 //	fleet-mcp secret list [host]            show stored secrets (never values)
-//	fleet-mcp secret set <name> [-host h]   set a token or community string at a hidden prompt
+//	fleet-mcp secret set <name> [-host h]   set a token, password or URL at a hidden prompt
 //	fleet-mcp secret show <name> -host h    print a community string in your terminal (-copy: clipboard)
 //	fleet-mcp secret import <name> <file>   import a certificate or license file
 //	fleet-mcp host check <host>             check a host's readiness for Fleet Manager
@@ -45,6 +45,7 @@ import (
 	"github.com/jlagermann/fleet-mcp/internal/secrets"
 	"github.com/jlagermann/fleet-mcp/internal/spec"
 	"github.com/jlagermann/fleet-mcp/internal/tools"
+	"github.com/jlagermann/fleet-mcp/internal/vsphere"
 )
 
 // version is set at build time with -ldflags "-X main.version=...". A
@@ -108,7 +109,7 @@ func usage() {
   fleet-mcp gql [-fleet n] <query>        run a read-only GraphQL query
   fleet-mcp spec [-fleet n] [-out dir]    download the REST spec and GraphQL schema
   fleet-mcp secret list [host]            show stored secrets (never values)
-  fleet-mcp secret set <name> [-host h]   set a token or community string at a hidden prompt
+  fleet-mcp secret set <name> [-host h]   set a token, password or URL at a hidden prompt
   fleet-mcp secret show <name> -host h    print a community string in your terminal (-copy: clipboard)
   fleet-mcp secret import <name> <file>   import a certificate or license file
   fleet-mcp secret set-setting <name>    store a write-only value: a policy setting (proxy password, S3 key, exporter token) for fm_policy_create or fm_policy_update, or a new user's initial password (fm-user:<username>) for fm_user_manage
@@ -192,6 +193,7 @@ func serve() error {
 	deps := &tools.Deps{
 		Fleets: e.fleets, MaxBytes: cfg.MaxResponseBytes, EnableWrites: cfg.EnableWrites,
 		Secrets: e.secrets, SSHUser: cfg.SSHUser, SSHBinary: cfg.SSHBinary, PackagesDir: cfg.PackagesDir,
+		VSphere: vsphere.NewRegistry(cfg.VSphereFile),
 	}
 	if cfg.EnableWrites {
 		if cfg.AuditLog == "" {
@@ -400,7 +402,7 @@ func secretCmd(args []string) error {
 			return errors.New("usage: fleet-mcp secret set <name> [-host <fleet manager host>]")
 		}
 		fs := flag.NewFlagSet("secret set", flag.ContinueOnError)
-		hostFlag := fs.String("host", "", "Fleet Manager host, for per-host secrets such as community-string")
+		hostFlag := fs.String("host", "", "host the secret belongs to: the Fleet Manager for community-string, the vCenter for vsphere-password")
 		if err := fs.Parse(args[2:]); err != nil {
 			return err
 		}
@@ -409,7 +411,7 @@ func secretCmd(args []string) error {
 			return fmt.Errorf("%q cannot be set at a prompt; settable secrets are: %s", args[1], promptNames())
 		}
 		if spec.Scope == secrets.Host && *hostFlag == "" {
-			return fmt.Errorf("%s belongs to one Fleet Manager: add -host <host>", spec.Name)
+			return fmt.Errorf("%s belongs to one host (a Fleet Manager, or the vCenter for vsphere-password): add -host <host>", spec.Name)
 		}
 		if p, err := e.secrets.Path(*hostFlag, spec.Name); err == nil {
 			if _, err := os.Stat(p); err == nil {

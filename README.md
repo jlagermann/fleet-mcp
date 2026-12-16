@@ -12,14 +12,14 @@ AI agents use several kinds of help. fleet-mcp provides tools, server instructio
 
 | | What it is | Who runs it | In fleet-mcp |
 |---|---|---|---|
-| **Tool** | A function the agent calls with typed arguments; code does the work (API calls, SSH) and returns a result. Tools give the agent abilities it would not have otherwise. | fleet-mcp's code | **50 tools** |
+| **Tool** | A function the agent calls with typed arguments; code does the work (API calls, SSH) and returns a result. Tools give the agent abilities it would not have otherwise. | fleet-mcp's code | **52 tools** |
 | **Server instructions** | Short guidance an MCP server sends when the agent connects. Clients truncate long instructions (Claude Code at 4,096 bytes), so fleet-mcp's hold only the rules for every call: approval after a preview, no secrets in the chat, naming the Fleet Manager, and which guide to load for which task. | the agent, by reading it | built in, about 2.4 KB |
 | **Guides** (skill-like) | Step-by-step playbooks for multi-step tasks, such as the policy-creation interview or a policy migration. They add no abilities; they guide how the agent uses the tools. The agent loads one with `fm_guide` when a task matches, and you can start one yourself as an **MCP prompt** (in Claude Code: `/fleet-mcp:<guide>`, e.g. `/fleet-mcp:troubleshoot-sensor`). | the agent, by reading it | **14 guides**, each also a prompt |
 | **Skill** | A packaged set of instructions (a `SKILL.md`) installed in the agent itself. | the agent, by reading it | none needed; you can write your own on top of these tools |
 
 The guides: `install-fleet-manager`, `create-sensor-policy`, `change-sensor-policy`, `delete-sensor-policy`, `copy-sensor-policy`, `troubleshoot-sensor`, `push-content`, `manage-collections`, `tune-suricata`, `build-package-bundle`, `move-sensor`, `maintain-fleet-manager`, `upgrade-software-sensor`, `manage-users`. Each prompt takes an optional `request` argument, your task in your own words.
 
-The 50 tools:
+The 52 tools:
 
 | Group | Count | Tools |
 |---|---|---|
@@ -29,7 +29,8 @@ The 50 tools:
 | Policy packages (local files; Fleet Manager unchanged) | 2 | `fm_policy_export`, `fm_policy_packages` |
 | Sensor diagnostics (read-only, over SSH as diag-shell) | 1 | `fm_sensor_shell` |
 | Suricata ruleset test (read-only, over SSH on a host you name) | 1 | `fm_suricata_test` |
-| Changes (only with writes enabled; preview, then confirm) | 20 | `fm_host_install`, `fm_host_configure`, `fm_host_upgrade`, `fm_api_write`, `fm_graphql_mutate`, `fm_policy_import`, `fm_policy_copy`, `fm_sensor_fleet`, `fm_sensor_ssh_key`, `fm_policy_create`, `fm_sensor_action`, `fm_sensor_support_access`, `fm_softsensor_upgrade`, `fm_content_push`, `fm_suricata_modify`, `fm_policy_update`, `fm_policy_delete`, `fm_group_manage`, `fm_collection_manage`, `fm_user_manage` |
+| Virtual sensor images (vCenter, from `vsphere.json`) | 1 | `fm_vsensor_images` |
+| Changes (only with writes enabled; preview, then confirm) | 21 | `fm_host_install`, `fm_host_configure`, `fm_host_upgrade`, `fm_api_write`, `fm_graphql_mutate`, `fm_policy_import`, `fm_policy_copy`, `fm_sensor_fleet`, `fm_sensor_ssh_key`, `fm_policy_create`, `fm_sensor_action`, `fm_sensor_support_access`, `fm_softsensor_upgrade`, `fm_content_push`, `fm_suricata_modify`, `fm_policy_update`, `fm_policy_delete`, `fm_group_manage`, `fm_collection_manage`, `fm_user_manage`, `fm_vsensor_image_import` |
 
 Each tool is described in [Tools](#tools); the command-line companion is in [Command line](#command-line).
 
@@ -40,7 +41,8 @@ Each tool is described in [Tools](#tools); the command-line companion is in [Com
 - **Content:** push intel, input, YARA, Suricata rules and configuration, and Zeek package bundles as they are (`fm_content_push`).
 - **Fleet Manager host health and maintenance:** a read-only check of a running host (`fm_host_diagnose`); `corelight-fleetd.conf` settings, identity and web certificates, the Software Sensor license and the community string (`fm_host_configure`); upgrades with a backup first (`fm_host_upgrade`).
 - **Fleet-wide views:** health of every Fleet Manager at once (`fm_fleet_health`) and policy drift between policies or Fleet Managers (`fm_policy_diff`).
-- **Planned:** read-only diagnostics of Fleet Manager's databases.
+- **Virtual sensors on VMware:** list the sensor images in vCenter content libraries with their vApp properties (`fm_vsensor_images`), and import an image from its Corelight Cloud download link (`fm_vsensor_image_import`).
+- **Planned:** deploying a virtual sensor from a library image and waiting for it to join Fleet Manager; read-only diagnostics of Fleet Manager's databases.
 
 Out of scope: the Corelight Sensor API, and scheduled content fetching.
 
@@ -49,6 +51,7 @@ Out of scope: the Corelight Sensor API, and scheduled content fetching.
 - Fleet Manager 29.2 or later (to manage one), or an Ubuntu 22.04/24.04 x86_64 host (to install one).
 - For the API tools, a **local** Fleet Manager user **without 2FA** for the server to log in as. An install creates one for you.
 - For installs: SSH from the machine running fleet-mcp to the host with key authentication and passwordless sudo, plus your own Corelight package repository token and Fleet Manager product identity certificate.
+- For virtual sensors: vCenter 6.7 or later and a vCenter user that can read content libraries and, to import images, create library items (see [Virtual sensor images on VMware](#virtual-sensor-images-on-vmware)).
 
 ## Install
 
@@ -451,6 +454,29 @@ The preview reads the installed, running and available versions and picks the ne
 
 It also times synchronous writes on `/var/lib` and warns when they average 10 ms or more: etcd, the sensor's Kubernetes datastore, then falls behind and the deploy can miss corelightctl's fixed waits (exit 3, no rollback); on a VM, the warning also says to delete old snapshots, which slow writes further. If Kubernetes keeps running after such a failure, running the tool again once the host is idle deploys only, and usually passes. The upgrade runs on the host as the systemd unit `fleet-mcp-softsensor-upgrade`, so a dropped connection does not stop it; its output goes to `/var/log/fleet-mcp-softsensor-upgrade.log`. The confirmed call waits `wait_minutes` (default 20) and `status: true` follows it after that. Results name the failed stage and what corelightctl's deploy exit code means (6: the deploy rolled back to the previous one). Take a VM snapshot first and delete it afterwards.
 
+## Virtual sensor images on VMware
+
+Corelight virtual sensors for vSphere ship as an OVA from Corelight Cloud. fleet-mcp keeps them as OVF templates in a vCenter **content library**, so each deploy copies the image inside vCenter instead of uploading about 18 GB. If you have no library yet, create one (the import can do it for you); content libraries need vCenter, not a standalone ESXi host.
+
+Describe each vCenter in `~/.local/share/fleet-mcp/vsphere.json` and store its password at a hidden prompt:
+
+```json
+[{"name": "lab", "url": "https://vcenter.example.com", "username": "svc-fleet-mcp@vsphere.local", "library": "Corelight"}]
+```
+
+```
+fleet-mcp secret set vsphere-password -host vcenter.example.com
+```
+
+`library` is the default content library. If the vCenter's certificate is not signed by a CA your machine trusts, the first call names its SHA-256 fingerprint: check it in the vSphere Client and add it as `"cert_sha256"`. `read_only: true` makes the import refuse that vCenter.
+
+- **`fm_vsensor_images`** lists the sensor images in the library, newest version first, with the library's datastore and free space. With `image`, it also reads that image's OVF descriptor: its vApp properties, networks, CPUs, memory and disks. Property names change between versions (29.2.8 renamed the static IPv4 settings), so fleet-mcp reads them from each image instead of assuming them; credentials among them (community string, Customer ID, seedling key) are marked `secret`.
+- **`fm_vsensor_image_import`** adds an image from its Corelight Cloud download link. The link is signed and expires after about a day, so it never goes in the chat: copy it from Corelight Cloud and store it with `fleet-mcp secret set sensor-image-url`. The preview reads only the start of the OVA: the version, size, the SHA-256 Corelight Cloud publishes, when the link expires, the OVF's properties, and whether the descriptor matches the OVA's manifest. It blocks on an existing item of the same name, a missing library (unless you pass `create_library_on_datastore`), too little datastore space or an expired link. The import has vCenter download the OVA itself (nothing passes through your machine; about 10 minutes at 30 MB/s), checks every imported disk against the manifest, and deletes the stored link. The confirmed call waits `wait_minutes` (default 20); `status: true` with `item_name` follows a longer one.
+
+The library item and its file get clean names (`corelight-release-29.2.8-vmware`): vCenter refuses a file named after the signed link, with an empty HTTP 500.
+
+Virtual sensor images are not built for every release, so a newly deployed sensor usually upgrades itself on first boot, which can take a few hours. In production, keep Fleet Manager at or above the version the sensor will run.
+
 ## Manage Fleet Manager users
 
 `fm_users_list` reads the users of every Fleet Manager in one call: role, admin, 2FA state (off, required but not enrolled, enrolled), pending password change, failed logins and per-group permissions, plus the roles, the login providers (LDAP, SAML, RADIUS, TACACS+) and findings such as admins without 2FA, everyone being admin, or test accounts. It marks the account fleet-mcp itself logs in with.
@@ -552,6 +578,7 @@ Settings come from environment variables.
 | `FLEET_MCP_ENABLE_WRITES` | `false` | Register the tools that change Fleet Manager or install it. |
 | `FLEET_MCP_AUDIT_LOG` | `~/.local/share/fleet-mcp/audit.jsonl` | JSON Lines record of every executed change (secrets redacted). |
 | `FLEET_MCP_PACKAGES_DIR` | `~/.local/share/fleet-mcp/packages` | Exported policy packages. |
+| `FLEET_MCP_VSPHERE_FILE` | `~/.local/share/fleet-mcp/vsphere.json` | vCenters for the virtual sensor tools (see Virtual sensor images on VMware). |
 | `FLEET_MCP_DEMO_METRICS` | `false` | For demos: append to every tool result its time, a timeline of where the time went (SSH steps, waits for a sensor, uploads, Fleet Manager API calls) and the result's size in AI-context tokens. |
 | `FLEET_MCP_SECRETS_DIR` | `~/.local/share/fleet-mcp/secrets` | Secret store. |
 | `FLEET_MCP_SSH_USER` | | Default SSH user for host tools. |
@@ -621,9 +648,16 @@ Fleet Manager API tools (each takes an optional `fleet` argument):
 | `fm_sensor_support_access` | Turn "Enable Corelight remote interface" (`remote.management`) on or off for Corelight Support, through Fleet Manager or directly on the sensor; shows the Device UID (writes enabled; preview, then confirm) |
 | `fm_sensor_ssh_key` | Install fleet-mcp's SSH key on a sensor (its individual setting `security.user.admin.ssh_public_key`) so moves need no password (writes enabled; preview, then confirm) |
 
+vSphere tools (need `vsphere.json`; each takes an optional `vsphere` argument):
+
+| Tool | Description |
+|---|---|
+| `fm_vsensor_images` | Corelight sensor images in vCenter content libraries, newest first, with datastore space; with `image`, its vApp properties, networks and hardware |
+| `fm_vsensor_image_import` | Import an image into a content library from its Corelight Cloud download link (stored as `sensor-image-url`): vCenter pulls it, the disks are checked against the manifest, the link is deleted; can create the library (writes enabled; preview, then confirm) |
+
 ### Changes need two calls
 
-A tool that changes something (`fm_host_install`, `fm_host_configure`, `fm_host_upgrade`, `fm_api_write`, `fm_graphql_mutate`, `fm_policy_create`, `fm_policy_import`, `fm_policy_copy`, `fm_sensor_fleet`, `fm_sensor_ssh_key`, `fm_sensor_action`, `fm_sensor_support_access`, `fm_softsensor_upgrade`, `fm_content_push`, `fm_suricata_modify`, `fm_policy_update`, `fm_policy_delete`, `fm_group_manage`, `fm_collection_manage`, `fm_user_manage`) changes nothing when called without `confirm_token`. It returns a **preview**: the install plan, the import plan, or the request, the matching spec operation, impact warnings and, for PUT/PATCH, a field-by-field diff against the current object. The preview includes a `confirm_token`, a hash of that exact request; calling again with the identical request and the token executes it, and any other request is refused. A token works once, only within 30 minutes of its preview, and not after the server restarts, so every change follows a fresh preview; the hash also covers what the preview read where the tool reads state (a policy, a host, a sensor), so a change made in between makes the token stale. The agent is expected to show you the preview and get your approval in between.
+A tool that changes something (`fm_host_install`, `fm_host_configure`, `fm_host_upgrade`, `fm_api_write`, `fm_graphql_mutate`, `fm_policy_create`, `fm_policy_import`, `fm_policy_copy`, `fm_sensor_fleet`, `fm_sensor_ssh_key`, `fm_sensor_action`, `fm_sensor_support_access`, `fm_softsensor_upgrade`, `fm_content_push`, `fm_suricata_modify`, `fm_policy_update`, `fm_policy_delete`, `fm_group_manage`, `fm_collection_manage`, `fm_user_manage`, `fm_vsensor_image_import`) changes nothing when called without `confirm_token`. It returns a **preview**: the install plan, the import plan, or the request, the matching spec operation, impact warnings and, for PUT/PATCH, a field-by-field diff against the current object. The preview includes a `confirm_token`, a hash of that exact request; calling again with the identical request and the token executes it, and any other request is refused. A token works once, only within 30 minutes of its preview, and not after the server restarts, so every change follows a fresh preview; the hash also covers what the preview read where the tool reads state (a policy, a host, a sensor), so a change made in between makes the token stale. The agent is expected to show you the preview and get your approval in between.
 
 Requests to the server's own session and credential endpoints (login, logout, OAuth2 tokens, `/fleet/v1/current/*`) are refused.
 

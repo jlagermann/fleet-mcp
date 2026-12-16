@@ -15,6 +15,7 @@ import (
 	"github.com/jlagermann/fleet-mcp/internal/jsonview"
 	"github.com/jlagermann/fleet-mcp/internal/redact"
 	"github.com/jlagermann/fleet-mcp/internal/secrets"
+	"github.com/jlagermann/fleet-mcp/internal/vsphere"
 )
 
 // DefaultMaxBytes caps a tool result when the caller does not set max_bytes.
@@ -38,6 +39,9 @@ type Deps struct {
 	// PackagesDir holds exported policy packages; empty disables the
 	// export, import and copy tools.
 	PackagesDir string
+	// VSphere lists the vCenters for the virtual sensor tools; nil
+	// disables them.
+	VSphere *vsphere.Registry
 }
 
 // target selects the Fleet Manager a tool call acts on.
@@ -194,6 +198,12 @@ func Register(s *mcp.Server, d *Deps) {
 			if d.EnableWrites {
 				registerMigrateWrite(s, d)
 			}
+		}
+	}
+	if d.Secrets != nil && d.VSphere != nil {
+		registerVSensorImages(s, d)
+		if d.EnableWrites {
+			registerVSensorImageImport(s, d)
 		}
 	}
 	if d.Secrets != nil {

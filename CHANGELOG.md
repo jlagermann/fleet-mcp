@@ -2,6 +2,15 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
+## Unreleased
+
+First part of virtual sensor deployment on VMware: sensor images.
+
+- **fm_vsensor_images** (new): lists the Corelight sensor images in vCenter content libraries, newest version first, with each library's datastore and free space; with `image`, reads the image's OVF descriptor for its vApp properties, networks and hardware. Property names differ between image versions, so they are read from each image.
+- **fm_vsensor_image_import** (new): imports an image into a content library from its Corelight Cloud download link, which the user stores with `fleet-mcp secret set sensor-image-url` (it never passes through the chat, and every error has it removed). The preview reads the start of the OVA (version, size, published SHA-256, link expiry, OVF properties, manifest); vCenter downloads the image itself; the imported disks are checked against the manifest; the link is deleted afterwards. It can create the library.
+- **vCenters** are configured in `vsphere.json` (`FLEET_MCP_VSPHERE_FILE`), with each password stored as the host secret `vsphere-password`. An untrusted vCenter certificate is reported with its fingerprint to pin as `cert_sha256`.
+- New dependency: `github.com/vmware/govmomi` (VMware's Go library for vSphere).
+
 ## 0.1.4 — 2026-12-10
 
 Security update; no changes to tools or their behaviour.

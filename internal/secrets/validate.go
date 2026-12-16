@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -188,6 +189,22 @@ func ValidateCommunityString(s string) error {
 	return nil
 }
 
+// ValidateImageURL checks a sensor image download URL: https, ending in
+// .ova. Copying a signed link from a browser sometimes cuts it short, so
+// the error says what was wrong without repeating the link.
+func ValidateImageURL(s string) error {
+	u, err := url.Parse(s)
+	switch {
+	case err != nil:
+		return errors.New("not a URL")
+	case u.Scheme != "https" || u.Host == "":
+		return errors.New("the URL must start with https://")
+	case !strings.HasSuffix(strings.ToLower(u.Path), ".ova"):
+		return errors.New("the URL must point to an .ova file (copy the vSphere image link from Corelight Cloud)")
+	}
+	return nil
+}
+
 // Validate checks a value before it is stored.
 func Validate(name string, b []byte) (any, error) {
 	switch name {
@@ -204,6 +221,8 @@ func Validate(name string, b []byte) (any, error) {
 			return nil, errors.New("the license file is empty")
 		}
 		return map[string]any{"bytes": len(b)}, nil
+	case SensorImageURL:
+		return nil, ValidateImageURL(strings.TrimSpace(string(b)))
 	}
 	if len(strings.TrimSpace(string(b))) == 0 {
 		return nil, errors.New("empty value")

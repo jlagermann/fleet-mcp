@@ -64,6 +64,9 @@ var all = []Guide{
 	{"manage-users", "Manage Fleet Manager users",
 		"Review Fleet Manager users, roles and 2FA, and create, change, reset the 2FA of or delete a user.",
 		"before fm_user_manage, or when the user asks about Fleet Manager users, roles or 2FA"},
+	{"deploy-virtual-sensor", "Deploy a virtual sensor on VMware",
+		"Choose or import an image, license it, deploy it from a vCenter content library, follow it into Fleet Manager and troubleshoot a hang.",
+		"before fm_vsensor_deploy or fm_vsensor_image_import, or when the user wants a new virtual sensor on VMware"},
 }
 
 // All returns every guide, in a fixed order.

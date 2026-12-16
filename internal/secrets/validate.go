@@ -223,6 +223,11 @@ func Validate(name string, b []byte) (any, error) {
 		return map[string]any{"bytes": len(b)}, nil
 	case SensorImageURL:
 		return nil, ValidateImageURL(strings.TrimSpace(string(b)))
+	case CustomerID:
+		if v := strings.TrimSpace(string(b)); v == "" || strings.ContainsAny(v, " \t\r\n") {
+			return nil, errors.New("the Customer ID must be one word, without spaces")
+		}
+		return nil, nil
 	}
 	if len(strings.TrimSpace(string(b))) == 0 {
 		return nil, errors.New("empty value")

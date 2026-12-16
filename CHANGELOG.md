@@ -4,10 +4,13 @@ All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://
 
 ## Unreleased
 
-First part of virtual sensor deployment on VMware: sensor images.
+Virtual sensor deployment on VMware.
 
 - **fm_vsensor_images** (new): lists the Corelight sensor images in vCenter content libraries, newest version first, with each library's datastore and free space; with `image`, reads the image's OVF descriptor for its vApp properties, networks and hardware. Property names differ between image versions, so they are read from each image.
 - **fm_vsensor_image_import** (new): imports an image into a content library from its Corelight Cloud download link, which the user stores with `fleet-mcp secret set sensor-image-url` (it never passes through the chat, and every error has it removed). The preview reads the start of the OVA (version, size, published SHA-256, link expiry, OVF properties, manifest); vCenter downloads the image itself; the imported disks are checked against the manifest; the link is deleted afterwards. It can create the library.
+- **fm_vsensor_deploy** (new): deploys a virtual sensor from a content library image and follows it into Fleet Manager. The preview checks the image, ESXi host, datastore space, port groups, folder, VM name and address, and maps the image's vApp property keys by version; the community string comes from the Fleet Manager host's stored secret and the license from the new secrets `corelight-customer-id` or `seedling-key.txt`. The confirmed call deploys, sizes, powers on and waits for the sensor to join; `status: true` reports the VM, Fleet Manager record, sensor license and first-boot upgrade, with what to check when it hangs.
+- **fm_vsensor_images** recognises imported images by the description the import now writes, whatever the item is named.
+- New guide **deploy-virtual-sensor**.
 - **vCenters** are configured in `vsphere.json` (`FLEET_MCP_VSPHERE_FILE`), with each password stored as the host secret `vsphere-password`. An untrusted vCenter certificate is reported with its fingerprint to pin as `cert_sha256`.
 - New dependency: `github.com/vmware/govmomi` (VMware's Go library for vSphere).
 

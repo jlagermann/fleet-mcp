@@ -204,6 +204,7 @@ func Register(s *mcp.Server, d *Deps) {
 		registerVSensorImages(s, d)
 		if d.EnableWrites {
 			registerVSensorImageImport(s, d)
+			registerVSensorDeploy(s, d)
 		}
 	}
 	if d.Secrets != nil {

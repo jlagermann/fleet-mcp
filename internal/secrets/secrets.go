@@ -53,6 +53,8 @@ const (
 	TLSCert          = "tls-cert.pem"
 	VSpherePassword  = "vsphere-password"
 	SensorImageURL   = "sensor-image-url"
+	CustomerID       = "corelight-customer-id"
+	SeedlingKey      = "seedling-key.txt"
 )
 
 // Spec describes a known secret.
@@ -86,6 +88,8 @@ var Known = []Spec{
 	{Name: TLSCert, Scope: Host, Kind: File, Description: "web interface and API certificate for this Fleet Manager host (.pem with certificate, chain and unencrypted key), e.g. from your own CA", UsedFor: "replacing the certificate browsers and API clients see (fm_host_configure tls_cert)"},
 	{Name: VSpherePassword, Scope: Host, Kind: Prompt, Description: "password of the vCenter user named in vsphere.json (stored per vCenter host)", UsedFor: "virtual sensor images and deployment (fm_vsensor_* tools)"},
 	{Name: SensorImageURL, Scope: Global, Kind: Prompt, Description: "Corelight Cloud download URL of a virtual sensor image (.ova); signed links expire, and the URL is deleted once the image is imported", UsedFor: "importing a sensor image into a content library (fm_vsensor_image_import)"},
+	{Name: CustomerID, Scope: Global, Kind: Prompt, Description: "Corelight Customer ID: a new virtual sensor uses it to download its license from Corelight (online deploys)", UsedFor: "deploying virtual sensors (fm_vsensor_deploy license=customer_id)"},
+	{Name: SeedlingKey, Scope: Global, Kind: File, Description: "Corelight seedling key (base64 text) for licensing a virtual sensor without reaching Corelight (offline deploys)", UsedFor: "deploying virtual sensors (fm_vsensor_deploy license=seedling)"},
 }
 
 // Lookup returns the Spec for name.

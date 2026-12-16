@@ -308,6 +308,9 @@ func (s *Session) PlanDeploy(ctx context.Context, o DeployOptions) (*DeployPlan,
 		return nil, fmt.Errorf("reading %s's OVF descriptor: %w", it.Name, err)
 	}
 	p.DisksGB = p.ovf.DisksGB
+	if p.ovf.EULA {
+		warn("image %s has a license agreement (EULA); deploying accepts it on the user's behalf", img.Name)
+	}
 	p.imageCPUs, p.imageMemMB = p.ovf.CPUs, p.ovf.MemoryMB
 	p.CPUs, p.MemoryMB = p.imageCPUs, p.imageMemMB
 	if o.CPUs > 0 {
@@ -533,7 +536,10 @@ func (s *Session) Deploy(ctx context.Context, p *DeployPlan, annotation string) 
 	}
 	ref, err := vcenter.NewManager(s.Rest).DeployLibraryItem(ctx, p.Image.ID, vcenter.Deploy{
 		DeploymentSpec: vcenter.DeploymentSpec{
-			Name:                p.Name,
+			Name: p.Name,
+			// vCenter 6.7 rejects a spec without this field (omitempty drops
+			// false). The preview says when an image has a EULA to accept.
+			AcceptAllEULA:       true,
 			Annotation:          annotation,
 			NetworkMappings:     nets,
 			StorageProvisioning: p.Provisioning,

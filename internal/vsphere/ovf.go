@@ -22,6 +22,9 @@ type OVF struct {
 	// Transport is how property values reach the guest
 	// (com.vmware.guestInfo for Corelight images).
 	Transport string `json:"transport,omitempty"`
+	// EULA is true when the descriptor has a license agreement
+	// (EulaSection); deploying accepts it.
+	EULA bool `json:"eula,omitempty"`
 }
 
 // Property is one vApp property.
@@ -53,6 +56,9 @@ type ovfEnvelope struct {
 			Transport string    `xml:"transport,attr"`
 			Items     []ovfItem `xml:"Item"`
 		} `xml:"VirtualHardwareSection"`
+		Eulas []struct {
+			License string `xml:"License"`
+		} `xml:"EulaSection"`
 		Products []struct {
 			Transport  string        `xml:"transport,attr"`
 			Properties []ovfProperty `xml:"Property"`
@@ -89,6 +95,7 @@ func ParseOVF(b []byte) (*OVF, error) {
 		return nil, fmt.Errorf("OVF descriptor: %w", err)
 	}
 	o := &OVF{Transport: env.System.Hardware.Transport}
+	o.EULA = len(env.System.Eulas) > 0
 	for _, n := range env.Networks {
 		if n.Name != "" {
 			o.Networks = append(o.Networks, n.Name)

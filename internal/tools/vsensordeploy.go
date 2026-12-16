@@ -334,7 +334,8 @@ func (d *Deps) followSensor(ctx context.Context, req *mcp.CallToolRequest, sess 
 		if vm != nil && vm.BootTime != nil {
 			out["minutes_since_boot"] = int(time.Since(*vm.BootTime).Minutes())
 		}
-		if joined != nil || time.Now().After(deadline) || vm == nil || vm.Power != "poweredOn" {
+		ready := joined != nil && joined["detail_error"] == nil
+		if ready || time.Now().After(deadline) || vm == nil || vm.Power != "poweredOn" {
 			return out
 		}
 		if notify != nil {
@@ -379,7 +380,10 @@ func (d *Deps) joinedDetail(ctx context.Context, c *fleets.Conn, s map[string]an
 		if !ok || m["name"] != "sensor" {
 			continue
 		}
-		lic = map[string]any{"active": m["active"] == true, "end": m["end"]}
+		// A new virtual sensor starts on a built-in default license
+		// (uuid DEFAULT, short-lived) until it receives its own.
+		def := m["uuid"] == "DEFAULT"
+		lic = map[string]any{"active": m["active"] == true && !def, "default": def, "end": m["end"]}
 	}
 	out["sensor_license"] = lic
 	return out
@@ -406,7 +410,14 @@ func statusNext(st map[string]any, name, license string) string {
 		return "The sensor has not joined Fleet Manager after " + fmt.Sprint(mins) + " minutes. " + hint + "), the management address and gateway, that the sensor can reach Fleet Manager on TCP 1443, and the community string."
 	}
 	fs, _ := st["fleet_sensor"].(map[string]any)
-	if lic, ok := fs["sensor_license"].(map[string]any); ok && lic["active"] != true {
+	lic, ok := fs["sensor_license"].(map[string]any)
+	if !ok {
+		return "The sensor joined Fleet Manager, which is still collecting its state (license, services); check again in a few minutes with " + follow + "."
+	}
+	if lic["active"] != true {
+		if lic["default"] == true && license == "customer_id" {
+			return "The sensor joined and runs on its built-in default license (it expires soon) until it downloads its own with the Customer ID, which took about 25 minutes on a lab sensor. If it still shows the default license after an hour, check that a sensor license is available in your Corelight account. Follow with " + follow + "."
+		}
 		if license == "customer_id" {
 			return "The sensor joined but has no active sensor license yet. It downloads one with the Customer ID after joining; if it stays without one, check that a license is available in your Corelight account. Follow with " + follow + "."
 		}

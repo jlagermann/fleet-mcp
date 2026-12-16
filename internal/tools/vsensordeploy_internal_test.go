@@ -45,6 +45,8 @@ func TestStatusNext(t *testing.T) {
 		{map[string]any{"vm": on, "joined": false, "minutes_since_boot": 3}, "customer_id", "first boot"},
 		{map[string]any{"vm": on, "joined": false, "minutes_since_boot": 40}, "customer_id", "failed license download"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"sensor_license": map[string]any{"active": false}}}, "customer_id", "no active sensor license"},
+		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"sensor_license": map[string]any{"active": false, "default": true}}}, "customer_id", "built-in default license"},
+		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"detail_error": "503"}}, "customer_id", "still collecting"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"connected": false, "sensor_license": map[string]any{"active": true}}}, "customer_id", "upgrades itself"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"connected": true, "sensor_license": map[string]any{"active": true}}}, "customer_id", "fm_group_manage"},
 	}

@@ -295,3 +295,17 @@ func TestRegistry(t *testing.T) {
 		t.Errorf("colonHex = %q", got)
 	}
 }
+
+func TestParseOVFEULA(t *testing.T) {
+	o, err := ParseOVF([]byte(testOVF))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.EULA {
+		t.Error("image without EulaSection reported a EULA")
+	}
+	withEULA := strings.Replace(testOVF, "    <ProductSection>", "    <EulaSection><Info>License</Info><License>Terms</License></EulaSection>\n    <ProductSection>", 1)
+	if o, err = ParseOVF([]byte(withEULA)); err != nil || !o.EULA {
+		t.Errorf("EulaSection not detected (err %v)", err)
+	}
+}

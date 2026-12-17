@@ -2,17 +2,21 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
-## Unreleased
+## 0.2.0 — 2026-12-17
 
-Virtual sensor deployment on VMware.
+Virtual sensors on VMware: import a Corelight sensor image into a vCenter content library, deploy a sensor from it, and follow the sensor into Fleet Manager. Three new tools (53 in all), one new guide, four new secrets. Tested against vCenter 6.7 with the 29.2.8 image: two sensors deployed, both joined Fleet Manager and downloaded their licenses with the Customer ID.
 
-- **fm_vsensor_images** (new): lists the Corelight sensor images in vCenter content libraries, newest version first, with each library's datastore and free space; with `image`, reads the image's OVF descriptor for its vApp properties, networks and hardware. Property names differ between image versions, so they are read from each image.
-- **fm_vsensor_image_import** (new): imports an image into a content library from its Corelight Cloud download link, which the user stores with `fleet-mcp secret set sensor-image-url` (it never passes through the chat, and every error has it removed). The preview reads the start of the OVA (version, size, published SHA-256, link expiry, OVF properties, manifest); vCenter downloads the image itself; the imported disks are checked against the manifest; the link is deleted afterwards. It can create the library.
-- **fm_vsensor_deploy** (new): deploys a virtual sensor from a content library image and follows it into Fleet Manager. The preview checks the image, ESXi host, datastore space, port groups, folder, VM name and address, and maps the image's vApp property keys by version; the community string comes from the Fleet Manager host's stored secret and the license from the new secrets `corelight-customer-id` or `seedling-key.txt`. The confirmed call deploys, sizes, powers on and waits for the sensor to join; `status: true` reports the VM, Fleet Manager record, sensor license and first-boot upgrade, with what to check when it hangs.
-- **fm_vsensor_images** recognises imported images by the description the import now writes, whatever the item is named.
+- **fm_vsensor_images** (new): lists the Corelight sensor images in vCenter content libraries, newest version first, with each library's datastore and free space. With `image`, it reads the image's OVF descriptor for its vApp properties, networks and hardware. Property names differ between image versions, so they are read from each image. Images are recognised by the description `fm_vsensor_image_import` writes, whatever the item is named, or by a Corelight release name.
+- **fm_vsensor_image_import** (new): imports an image into a content library from its Corelight Cloud download link. The user stores the link with `fleet-mcp secret set sensor-image-url`, so it never passes through the chat, and every error has it removed. The preview reads the start of the OVA: version, size, published SHA-256, link expiry, OVF properties and manifest. vCenter downloads the image itself, the imported disks are checked against the manifest, and the link is deleted afterwards. It can create the library.
+- **fm_vsensor_deploy** (new): deploys a virtual sensor from a library image and follows it into Fleet Manager.
+  - The preview checks the image, the ESXi host, datastore space, both port groups, the folder, and that no VM already has the name or address. It warns when Fleet Manager is older than the image or already lists a sensor at that address.
+  - vApp property keys are mapped by role, so 28.x and 29.x images both work.
+  - The community string comes from the Fleet Manager host's stored secret, and the license from `corelight-customer-id` or `seedling-key.txt`. Their values show as `[secret]` and are bound to the confirm token.
+  - The confirmed call deploys, resizes, powers on and waits for the sensor to join. `status: true` reports the VM, the Fleet Manager record, whether the sensor has its own license (not the built-in default one) and the first-boot upgrade, with what to check when a deploy hangs.
 - New guide **deploy-virtual-sensor**.
 - **vCenters** are configured in `vsphere.json` (`FLEET_MCP_VSPHERE_FILE`), with each password stored as the host secret `vsphere-password`. An untrusted vCenter certificate is reported with its fingerprint to pin as `cert_sha256`.
-- New dependency: `github.com/vmware/govmomi` (VMware's Go library for vSphere).
+- New secrets: `vsphere-password`, `sensor-image-url`, `corelight-customer-id` (set at a hidden prompt) and `seedling-key.txt` (imported from a file).
+- Dependencies: new `github.com/vmware/govmomi` v0.56.2 (VMware's Go library for vSphere); `github.com/modelcontextprotocol/go-sdk` 1.8.0 → 1.9.1; `golang.org/x/crypto` 0.59.0 → 0.60.0.
 
 ## 0.1.4 — 2026-12-10
 

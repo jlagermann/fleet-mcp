@@ -41,6 +41,7 @@ type deployArgs struct {
 	ThickDisks     bool     `json:"thick_disks,omitempty" jsonschema:"eager-zeroed thick disks (default thin)"`
 	FedRAMP        bool     `json:"fedramp,omitempty" jsonschema:"enable FedRAMP deployment mode (images that have the property)"`
 	NoPowerOn      bool     `json:"no_power_on,omitempty" jsonschema:"deploy but leave the VM off"`
+	ClearSecrets   bool     `json:"clear_secrets,omitempty" jsonschema:"after the sensor has joined Fleet Manager and has its own license: empty its secret vApp properties (community string, Customer ID, seedling key) so vCenter users cannot read them; a running VM is shut down from the guest, cleared and powered on again (preview, then confirm); needs name"`
 	Status         bool     `json:"status,omitempty" jsonschema:"only report on a deployed sensor (read-only): the VM, whether it joined Fleet Manager, its license and any upgrade; needs name"`
 	WaitMinutes    int      `json:"wait_minutes,omitempty" jsonschema:"how long the confirmed call waits for the sensor to join Fleet Manager (default 20, max 25); with status, how long to wait for it to join (default 0)"`
 	ConfirmToken   string   `json:"confirm_token,omitempty" jsonschema:"the confirm_token from this deploy's preview; when it matches, the deploy starts"`
@@ -56,12 +57,15 @@ func registerVSensorDeploy(s *mcp.Server, d *Deps) {
 			"Ask the user which image (fm_vsensor_images) and whether to license with the Customer ID (most customers) or a seedling key. " +
 			"The preview checks the image, ESXi host, datastore space, port groups, folder, VM name and address, and shows the vApp property values; the community string comes from the secret store for that Fleet Manager, and the Customer ID or seedling key from " +
 			secrets.Command("secret", "set", secrets.CustomerID) + " or " + secrets.Command("secret", "import", secrets.SeedlingKey, "<path>") + ", never the chat. " +
-			"The confirmed call deploys, sizes and powers on the VM, then waits for the sensor to join Fleet Manager. status=true follows a deploy afterwards (read-only). " +
+			"The confirmed call deploys, sizes and powers on the VM, then waits for the sensor to join Fleet Manager. status=true follows a deploy afterwards (read-only). clear_secrets=true empties the secret vApp properties once the sensor has joined and is licensed. " +
 			"Two steps: call without confirm_token for a preview; after the user approves, call again with the same arguments plus confirm_token.",
 		Annotations: &mcp.ToolAnnotations{Title: "Deploy virtual sensor", DestructiveHint: &f, OpenWorldHint: &t},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, a deployArgs) (*mcp.CallToolResult, any, error) {
 		if a.Status {
 			return d.deployStatus(ctx, req, a)
+		}
+		if a.ClearSecrets {
+			return d.clearSecrets(ctx, req, a)
 		}
 		return d.deploy(ctx, req, a)
 	})
@@ -414,6 +418,12 @@ func statusNext(st map[string]any, name, license string) string {
 	if !ok {
 		return "The sensor joined Fleet Manager, which is still collecting its state (license, services); check again in a few minutes with " + follow + "."
 	}
+	if fs["connected"] == false {
+		if mins, ok := st["minutes_since_boot"].(int); ok && mins < 15 {
+			return "Fleet Manager knows the sensor but it has not reconnected since the VM started " + fmt.Sprint(mins) + " minutes ago; booting takes a few minutes. Its license and services show once it is connected. Check again with " + follow + "."
+		}
+		return "The sensor is disconnected from Fleet Manager. After a first boot that is usually its self-upgrade (can take a few hours); otherwise check the VM console, the network path to Fleet Manager on TCP 1443, and fm_sensor_diagnose. Follow with " + follow + "."
+	}
 	if lic["active"] != true {
 		if lic["default"] == true && license == "customer_id" {
 			return "The sensor joined and runs on its built-in default license (it expires soon) until it downloads its own with the Customer ID, which took about 25 minutes on a lab sensor. If it still shows the default license after an hour, check that a sensor license is available in your Corelight account. Follow with " + follow + "."
@@ -422,9 +432,6 @@ func statusNext(st map[string]any, name, license string) string {
 			return "The sensor joined but has no active sensor license yet. It downloads one with the Customer ID after joining; if it stays without one, check that a license is available in your Corelight account. Follow with " + follow + "."
 		}
 		return "The sensor joined but has no active sensor license; check the seedling key."
-	}
-	if fs["connected"] == false {
-		return "The sensor joined and is licensed but is disconnected now, which is normal while it upgrades itself after first boot (can take a few hours). Follow with " + follow + " or fm_sensors_list."
 	}
 	return "The sensor is in Fleet Manager and licensed. Next: put it in a group with a policy (fm_group_manage), give it a name, push content, and check it with fm_sensor_diagnose. It may still upgrade itself to a newer release."
 }

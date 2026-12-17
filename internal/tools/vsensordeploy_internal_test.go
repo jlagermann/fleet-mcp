@@ -47,7 +47,8 @@ func TestStatusNext(t *testing.T) {
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"sensor_license": map[string]any{"active": false}}}, "customer_id", "no active sensor license"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"sensor_license": map[string]any{"active": false, "default": true}}}, "customer_id", "built-in default license"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"detail_error": "503"}}, "customer_id", "still collecting"},
-		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"connected": false, "sensor_license": map[string]any{"active": true}}}, "customer_id", "upgrades itself"},
+		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"connected": false, "sensor_license": map[string]any{"active": true}}}, "customer_id", "self-upgrade"},
+		{map[string]any{"vm": on, "joined": true, "minutes_since_boot": 2, "fleet_sensor": map[string]any{"connected": false, "sensor_license": map[string]any{"active": false}}}, "customer_id", "not reconnected"},
 		{map[string]any{"vm": on, "joined": true, "fleet_sensor": map[string]any{"connected": true, "sensor_license": map[string]any{"active": true}}}, "customer_id", "fm_group_manage"},
 	}
 	for i, c := range cases {

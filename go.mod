@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/vektah/gqlparser/v2 v2.5.64
+	github.com/vektah/gqlparser/v2 v2.5.66
 	github.com/vmware/govmomi v0.56.2
 	golang.org/x/crypto v0.60.0
 	golang.org/x/term v0.48.0

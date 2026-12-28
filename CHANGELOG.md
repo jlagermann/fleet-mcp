@@ -2,6 +2,11 @@
 
 All notable changes to fleet-mcp. Versions follow [Semantic Versioning](https://semver.org); until 1.0, a minor version may change tool arguments or results.
 
+## Unreleased
+
+- **fm_vsensor_deploy** `clear_secrets: true` (new): once a sensor has joined Fleet Manager and has its own license, empties the community string, Customer ID and seedling key from its VM's vApp properties, where vCenter users could read them. A running VM is shut down from the guest, cleared and powered on through vCenter; the tool waits for the sensor to reconnect. Each property is removed and added back without a value (vCenter ignores an edit that empties one), and the result is read back. Tested on a 29.2.8 sensor: it reconnected with its license.
+- **fm_vsensor_deploy** `status`: a disconnected sensor is reported as disconnected (still booting, or its first-boot upgrade) before its license, which Fleet Manager only shows while it is connected.
+
 ## 0.2.0 — 2026-12-17
 
 Virtual sensors on VMware: import a Corelight sensor image into a vCenter content library, deploy a sensor from it, and follow the sensor into Fleet Manager. Three new tools (53 in all), one new guide, four new secrets. Tested against vCenter 6.7 with the 29.2.8 image: two sensors deployed, both joined Fleet Manager and downloaded their licenses with the Customer ID.

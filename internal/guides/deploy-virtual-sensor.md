@@ -30,4 +30,5 @@ A Corelight virtual sensor is an OVF template (an image) in a vCenter content li
 ## After
 
 11. Put the sensor in a group with a policy (`fm_group_manage`, fm_guide topic change-sensor-policy), rename it from `sensor_<address>`, push content (fm_guide topic push-content), and check it with `fm_sensor_diagnose` once any upgrade has finished.
-12. The vApp properties keep the community string and license value, readable by vCenter users who can see the VM's settings. Tell the user. DNS records for the sensor are theirs to add.
+12. The vApp properties keep the community string and the Customer ID or seedling key, readable by any vCenter user who can see the VM's settings. Once the sensor has joined and `status` shows its own license (not the built-in default), offer `fm_vsensor_deploy` with `clear_secrets: true`: it shuts a running sensor down from the guest, empties those properties and powers it on again, which stops capture for about 10 minutes, so ask when that suits the user. A sensor reads its vApp properties on first boot only, so it keeps working.
+13. DNS records for the sensor are the user's to add.

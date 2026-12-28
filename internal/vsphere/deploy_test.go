@@ -50,3 +50,22 @@ func TestNameMap(t *testing.T) {
 		t.Errorf("nameMap = %v", m)
 	}
 }
+
+func TestClearSpecs(t *testing.T) {
+	yes := true
+	props := []types.VAppPropertyInfo{{Key: 7, Id: "Corelight_Customer_ID", Type: "string", Value: "x", UserConfigurable: &yes}}
+	remove, add := clearSpecs(props)
+	if len(remove) != 1 || remove[0].Operation != types.ArrayUpdateOperationRemove || remove[0].RemoveKey != int32(7) {
+		t.Errorf("remove = %+v", remove)
+	}
+	if len(add) != 1 || add[0].Operation != types.ArrayUpdateOperationAdd || add[0].Info.Key != 7 || add[0].Info.Id != "Corelight_Customer_ID" || add[0].Info.Value != "" || add[0].Info.Type != "string" {
+		t.Errorf("add = %+v", add[0].Info)
+	}
+	if props[0].Value != "x" {
+		t.Error("clearSpecs changed its input")
+	}
+	k := secretKeys()
+	if !k["Corelight_Customer_ID"] || !k["Corelight_Fleet_Community_String"] || !k["Seedling_key"] || k["Corelight_Fleet_Server"] {
+		t.Errorf("secretKeys = %v", k)
+	}
+}
